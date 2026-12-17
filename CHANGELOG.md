@@ -6,7 +6,18 @@
 
 ## [Unreleased]
 
-（暂无）
+### Added
+- **启动引导**：直接运行且未用 `-m` 指定模型时，先拉 `/models` 弹出选择屏（↑↓ 选、Enter 确认、Esc 用默认）。
+  端点不支持 `/models`（ollama、自建网关）时自动回退成手输模型名，不会卡死。
+- **欢迎页**：选完模型后显示大字 logo + 欢迎语 + 当前模型/端点，`/new` 重置时重现。
+- `Config.model_explicit`：标记模型名是否由用户显式指定，决定要不要弹引导。
+- `load_env_files()`：把 `.env` 三级查找从 `__main__` 抽成公共函数，工具脚本也能复用。
+- `tools/shots.py`：用 Textual 内置导出生成引导页/欢迎页的真实渲染截图。
+
+### Fixed
+- **引导页收不到 Esc**：App 的 `escape` 是 `priority=True` 的 binding，会在 `Screen` 之前消费按键，
+  导致 `ModalScreen` 的 Esc 绑定永不触发。去掉 priority 后主屏中断依然正常（主屏没有其他 widget 绑定 Esc）。
+- `tools/live_check.py` 未加载 `.env`，导致默认跑了 deepseek 而不是配置里的 ark。
 
 ---
 

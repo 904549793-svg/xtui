@@ -2,6 +2,11 @@
 
 > 用法：每一关照命令敲 → 对照「预期」→ 把实际现象填进「我看到的」→ 有出入就停下来查原因。
 > 一关测完再进下一关。卡住就叫我，不要跳。
+>
+> **Shell 说明**：本机 Windows Terminal 默认是 **PowerShell**（提示符带 `PS`），
+> 所以下面用 `powershell` 标注的块照抄即可。标注 `cmd` 的块里如果出现 `cd /d`、`set A=B`、
+> `a && b` 这类 cmd 专有语法，请换成文末对照表里的 PowerShell 写法；
+> 纯 `python ...` 命令两种 shell 通用。
 
 ---
 
@@ -21,8 +26,8 @@
 
 ### T0.1 帮助信息 —— CLI 是声明式的吗
 
-```cmd
-cd /d C:\Users\sunshinexxj\xtui
+```powershell
+cd C:\Users\sunshinexxj\xtui
 python -m xtui --help
 ```
 
@@ -75,7 +80,7 @@ python -m xtui ark --models
 先在**别的目录**跑一次，验证配置文件与当前目录无关：
 
 ```cmd
-cd /d C:\Windows\Temp
+cd C:\Windows\Temp
 python -m xtui --check
 ```
 **预期**：仍然是 ark + 豆包（说明读到了 `~/.config/xtui/.env`）。
@@ -85,7 +90,7 @@ python -m xtui --check
 再验证环境变量能压制配置文件：
 
 ```cmd
-set XTUI_PROVIDER=deepseek&& python -m xtui --check
+$env:XTUI_PROVIDER="deepseek"; python -m xtui --check
 ```
 **预期**：变成 deepseek，然后报 `HTTP 402: Insufficient Balance`。
 （这个 402 是**真实**的，正好演示"额度不足"这类故障。）
@@ -103,8 +108,8 @@ python -m xtui -p ark -m deepseek-v4-1-flash-261214 --check
 
 然后清掉临时环境变量：
 
-```cmd
-set XTUI_PROVIDER=
+```powershell
+Remove-Item Env:XTUI_PROVIDER
 ```
 
 > ⚠️ **这里踩过一个真实的坑，面试可以主动讲**：
@@ -154,6 +159,115 @@ python -m xtui ark -m 不存在的模型 --check
 
 ## L2 · 界面层（待测）
 
-## L3 · 手工体验（待测）
+## L3 · 手工体验
+
+这一层只能靠手敲，测的是「手感」和「中断语义」——自动化测不出人觉得卡不卡。
+
+### T3.1 流式手感
+
+```cmd
+python -m xtui
+```
+提问：「详细解释一下 TCP 三次握手，至少 500 字」
+
+**观察四点**：
+1. 文字是不是**逐字/逐块**出现，而不是等几秒后整段蹦出来
+2. 滚动时会不会卡顿、闪烁
+3. 生成过程中输入框还能不能打字（应该能，但发不出去）
+4. 结尾状态栏有没有 `↑prompt ↓completion` 和生成速度
+
+**我看到的**：✅ 手工验证通过。逐块出现、滚动不卡、生成时输入框可打字、状态栏有 token 与速度。
+
+**要能讲出来的点**：
+逐 token 重绘会闪烁，所以请求线程只把 chunk 塞进 `queue.Queue`，
+主线程每 50ms 批量 flush 一次 —— 用 50ms 的延迟换平滑度。
+
+---
+
+### T3.2 中断语义（本层核心）
+
+同一个长回答的问题，**看到文字开始出现后立刻按 `Esc`**。
+
+**预期**：
+- 生成**立刻**停住（不是等它说完）
+- 已经输出的文字 **保留在屏幕上**，并进入上下文
+- 多一行 `已中断 · N 字 · X.Xs`
+- 输入框重新拿到焦点，能马上继续提问
+- 再问一句「你刚才说到哪了」，它应该知道上文
+
+**我看到的**：✅ 手工验证通过。Esc 立即停、已输出内容保留、「已中断 · N 字」提示出现、可继续追问上文。
+
+**要能讲出来的点**：
+中断不是杀线程，是给 worker 设一个 `_cancel` 标志，流式循环每读一个 chunk 检查一次，
+主动 `raise Cancelled` 退出 —— 这样能干净地关掉 HTTP 连接，不会留下半截请求。
+保留已生成内容而不是丢弃，是因为用户可能就是想「说到一半够了」。
+
+---
+
+### T3.3 命令与快捷键
+
+依次敲：`/help` → `/clear` → `/new` → `Ctrl+L` → `Ctrl+Q`
+
+**预期**：`/help` 列命令；`/clear` 清屏但保留上下文；`/new` 清屏**并**重置上下文；
+`Ctrl+L` 同 `/clear`；`Ctrl+Q` 退出。
+
+**我看到的**：
+
+**要能讲出来的点**：
+`/clear` 与 `/new` 的区别是「看得见的」和「看不见的」两种历史要分开处理。
+
+---
+
+### T3.4 启动引导与欢迎页
+
+直接敲（不带 `-m`）：
+
+```powershell
+python -m xtui
+```
+
+**四件事要看到**：
+1. 先弹一个「选个模型」的浮层，里面是真的模型列表（火山会有 50+ 个）
+2. 当前默认模型是**高亮**的，`↑↓` 能移动
+3. `Enter` 确认 → 浮层消失 → 出现大字 logo 和「欢迎回来，雪宝宝 ✨」
+4. 欢迎页上显示的模型名 = 你刚选的那个
+
+再测两个边界：
+
+```powershell
+python -m xtui -m doubao-seed-2-2-turbo-261215   # 应该【跳过】引导，直接出欢迎页
+```
+
+在引导页里按 `Esc` —— 应该用默认模型进入主界面，**而不是退出程序**。
+
+**我看到的**：
+
+**要能讲出来的点**：
+拉模型列表要发 HTTP，所以放在 `@work(thread=True)` 线程里，UI 先显示「正在拉取…」。
+拉不到就回退成手输 —— 一个**可选**接口不可用，不该让整个启动流程失败。
+另外这里踩了一个真坑：App 的 `Esc` 原本是 `priority=True`，priority binding 会抢在
+`Screen` 之前消费按键，导致浮层永远收不到 Esc。改成普通 binding 才修好。
+
+---
+
+## 已测（L3 完成后打勾）
+
+- [x] T3.1 流式手感 —— 逐块输出、滚动不卡、输入不阻塞
+- [x] T3.2 中断语义 —— 立即停、保留已生成内容、可接续追问
+- [ ] T3.3 命令与快捷键
+- [ ] T3.4 启动引导与欢迎页
 
 ## L4 · 故障注入（待测）
+
+---
+
+## 附：cmd / PowerShell 语法对照
+
+| 目的 | cmd | PowerShell |
+| --- | --- | --- |
+| 切目录（跨盘符） | `cd /d C:\a\b` | `cd C:\a\b` |
+| 临时设环境变量 | `set A=B` | `$env:A="B"` |
+| 清掉环境变量 | `set A=` | `Remove-Item Env:A` |
+| 串联命令 | `a && b` | `a; b` |
+| 粘贴 | 右键 | 右键 / `Ctrl+V` |
+| 看当前目录 | `cd` | `Get-Location` |
