@@ -1,0 +1,4 @@
+textual>=8.0
+rich>=13.0
+# 可选：Windows 上若遇到 SSL 证书错误，装上它
+# certifi

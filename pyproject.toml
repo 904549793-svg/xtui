@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xtui"
+version = "0.1.0"
+description = "在终端里和任意 OpenAI 兼容模型聊天"
+requires-python = ">=3.10"
+dependencies = ["textual>=8.0", "rich>=13.0"]
+
+[project.optional-dependencies]
+tls = ["certifi"]
+
+[project.scripts]
+xtui = "xtui.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["xtui*"]
