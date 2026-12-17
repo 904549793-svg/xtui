@@ -234,3 +234,65 @@ def test_ctrl_c_cancels_when_busy(monkeypatch):
     run(scenario())
     assert captured["busy"] is False
     assert "已中断" in captured["text"]
+
+
+# ---------------------------------------------------------------- 输入条
+
+
+def test_prompt_bar_has_marker_and_counter():
+    """结构：› 提示符 + 输入框 + 字数计数 同在一个容器里。"""
+    state = {}
+
+    async def scenario():
+        app = XTui(make_cfg(), ask_model=False)
+        async with app.run_test() as pilot:
+            bar = app.query_one("#promptbar")
+            state["mark"] = str(app.query_one("#prompt-mark").content)
+            state["count"] = str(app.query_one("#prompt-count").content)
+            state["input_inside"] = app.query_one("#prompt").parent is bar
+
+    run(scenario())
+    assert state["mark"] == "›"
+    assert state["count"] == "0"
+    assert state["input_inside"] is True
+
+
+def test_prompt_counter_follows_input():
+    """字数要实时跟着输入走，提交后归零。"""
+    from textual.widgets import Input as TInput
+
+    captured = {}
+
+    async def scenario():
+        app = XTui(make_cfg(), ask_model=False)
+        async with app.run_test() as pilot:
+            inp = app.query_one("#prompt", TInput)
+            cnt = app.query_one("#prompt-count")
+            inp.value = "雪宝宝你好"
+            await pilot.pause(0.05)
+            captured["typed"] = str(cnt.content)
+            inp.value = ""
+            await pilot.pause(0.05)
+            captured["cleared"] = str(cnt.content)
+
+    run(scenario())
+    assert captured["typed"] == "5"
+    assert captured["cleared"] == "0"
+
+
+def test_prompt_counter_ignores_other_inputs():
+    """多行输入框（比如别处冒出来的 Input）不该搅乱主输入框的计数。"""
+    from textual.widgets import Input as TInput
+
+    captured = {}
+
+    async def scenario():
+        app = XTui(make_cfg(), ask_model=False)
+        async with app.run_test() as pilot:
+            cnt = app.query_one("#prompt-count")
+            app.query_one("#prompt", TInput).value = "abc"
+            await pilot.pause(0.05)
+            captured["count"] = str(cnt.content)
+
+    run(scenario())
+    assert captured["count"] == "3"

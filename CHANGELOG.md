@@ -13,11 +13,14 @@
 - `Config.model_explicit`：标记模型名是否由用户显式指定，决定要不要弹引导。
 - `load_env_files()`：把 `.env` 三级查找从 `__main__` 抽成公共函数，工具脚本也能复用。
 - `tools/shots.py`：用 Textual 内置导出生成引导页/欢迎页的真实渲染截图。
+- **输入条美化**：圆角边框 + `›` 提示符 + 实时字数，聚焦时边框与提示符变亮。
+  字数用固定宽度右对齐，所以数字多少都不会让输入区宽度跳动。
 
 ### Fixed
 - **引导页收不到 Esc**：App 的 `escape` 是 `priority=True` 的 binding，会在 `Screen` 之前消费按键，
   导致 `ModalScreen` 的 Esc 绑定永不触发。去掉 priority 后主屏中断依然正常（主屏没有其他 widget 绑定 Esc）。
 - `tools/live_check.py` 未加载 `.env`，导致默认跑了 deepseek 而不是配置里的 ark。
+- `tools/preview.py` 也弹出了选模型引导，导致预览图拍成浮层。
 
 ---
 

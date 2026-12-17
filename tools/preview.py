@@ -46,7 +46,7 @@ async def main() -> None:
     out.mkdir(exist_ok=True)
     app_mod.stream_chat = fake_stream
 
-    app = XTui(CFG)
+    app = XTui(CFG, ask_model=False)  # 预览图只要主界面，跳过选模型引导
     async with app.run_test(size=(96, 28)) as pilot:
         await pilot.pause(0.1)
         app.save_screenshot(str(out / "preview-start.svg"))

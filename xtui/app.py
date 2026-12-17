@@ -15,7 +15,7 @@ from rich.markup import escape
 from textual import work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import VerticalScroll
+from textual.containers import Container, VerticalScroll
 from textual.widgets import Footer, Header, Input, Static
 
 from .client import ApiError, Cancelled, stream_chat
@@ -114,14 +114,50 @@ class XTui(App):
         margin-bottom: 1;
     }
 
-    Input {
+    /*
+    输入条：Round 边框只能画在容器上，Input 自身必须去边框、背景透明，
+    否则会出现「框中框」和一块底色。字数用固定宽度右对齐，这样
+    数字多少都不会让输入区宽度跳动。
+    */
+    #promptbar {
         dock: bottom;
+        height: 3;
         margin: 0 1 1 1;
-        border: tall $accent 30%;
+        padding: 0 1;
+        layout: horizontal;
+        border: round $accent 30%;
+        background: $surface;
     }
 
-    Input:focus {
-        border: tall $accent;
+    #promptbar:focus-within {
+        border: round $accent;
+    }
+
+    #prompt-mark {
+        width: 3;
+        height: 1;
+        color: $text-muted;
+    }
+
+    #promptbar:focus-within #prompt-mark {
+        color: $accent;
+        text-style: bold;
+    }
+
+    #prompt {
+        width: 1fr;
+        height: 1;
+        border: none;
+        padding: 0;
+        background: transparent;
+    }
+
+    #prompt-count {
+        width: 6;
+        height: 1;
+        padding: 0 0 0 1;
+        color: $text-muted;
+        text-align: right;
     }
 
     Footer { background: $panel; }
@@ -163,7 +199,10 @@ class XTui(App):
         yield Header()
         yield Static("", id="status")
         yield ChatLog(id="log")
-        yield Input(placeholder="说点什么…（/help 看命令）", id="prompt")
+        with Container(id="promptbar"):
+            yield Static("›", id="prompt-mark")
+            yield Input(placeholder="说点什么…（/help 看命令）", id="prompt")
+            yield Static("0", id="prompt-count")
         yield Footer()
 
     def on_mount(self) -> None:
@@ -207,6 +246,12 @@ class XTui(App):
         self.query_one("#status", Static).update(" · ".join(bits))
 
     # ---------------------------------------------------------------- 输入
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        """实时把字数送到右边的计数器。"""
+        if event.input.id != "prompt":
+            return
+        self.query_one("#prompt-count", Static).update(str(len(event.value)))
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         text = event.value.strip()
