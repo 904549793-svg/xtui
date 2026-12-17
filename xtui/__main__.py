@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .config import PRESETS, build_config, load_dotenv
+from .config import PRESETS, build_config, load_env_files
 
 
 def _fix_console_encoding() -> None:
@@ -51,14 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     _fix_console_encoding()
     args = build_parser().parse_args(argv)
-
-    # 找 .env：当前目录 → 家目录 → ~/.config/xtui/.env
-    for candidate in (
-        Path.cwd() / ".env",
-        Path.home() / ".env",
-        Path.home() / ".config" / "xtui" / ".env",
-    ):
-        load_dotenv(candidate)
+    load_env_files()
 
     try:
         cfg = build_config(

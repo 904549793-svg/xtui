@@ -41,6 +41,25 @@ def load_dotenv(path: Path | str = ".env") -> None:
             os.environ[key] = value
 
 
+def load_env_files(files: tuple[Path, ...] | None = None) -> list[Path]:
+    """按优先级加载 .env：当前目录 → 家目录 → ~/.config/xtui/.env。
+
+    先加载的优先——因为 load_dotenv 只填补空缺，不覆盖已存在的变量。
+    返回实际加载到的文件列表（供 --verbose 或测试断言用）。
+    """
+    order = files or (
+        Path.cwd() / ".env",
+        Path.home() / ".env",
+        Path.home() / ".config" / "xtui" / ".env",
+    )
+    loaded: list[Path] = []
+    for path in order:
+        if Path(path).is_file():
+            load_dotenv(path)
+            loaded.append(Path(path))
+    return loaded
+
+
 @dataclass
 class Config:
     base_url: str
@@ -53,6 +72,8 @@ class Config:
     max_tokens: int | None = None
     timeout: float = 120.0
     require_key: bool = True
+    # 模型名是否由用户显式指定（命令行 -m）。False 时界面会先弹选模型引导。
+    model_explicit: bool = False
 
     @property
     def endpoint(self) -> str:
@@ -122,6 +143,7 @@ def build_config(
         ),
         timeout=float(timeout if timeout is not None else os.environ.get("XTUI_TIMEOUT", 120)),
         require_key=require_key,
+        model_explicit=model is not None,
     )
     if not cfg.has_key:
         raise SystemExit(
