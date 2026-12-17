@@ -63,7 +63,7 @@ def test_send_message_and_receive_reply(monkeypatch):
     captured = {}
 
     async def scenario():
-        app = XTui(make_cfg())
+        app = XTui(make_cfg(), ask_model=False)
         async with app.run_test() as pilot:
             await send(app, pilot, "hi")
             await settle(pilot)
@@ -92,7 +92,7 @@ def test_api_error_shows_error_bubble_and_drops_turn(monkeypatch):
     captured = {}
 
     async def scenario():
-        app = XTui(make_cfg())
+        app = XTui(make_cfg(), ask_model=False)
         async with app.run_test() as pilot:
             await send(app, pilot, "hi")
             await settle(pilot)
@@ -120,7 +120,7 @@ def test_cancel_stops_generation(monkeypatch):
     captured = {}
 
     async def scenario():
-        app = XTui(make_cfg())
+        app = XTui(make_cfg(), ask_model=False)
         async with app.run_test() as pilot:
             await send(app, pilot, "hi")
             await pilot.pause(0.1)
@@ -140,7 +140,7 @@ def test_slash_help_and_unknown_command(monkeypatch):
     captured = {}
 
     async def scenario():
-        app = XTui(make_cfg())
+        app = XTui(make_cfg(), ask_model=False)
         async with app.run_test() as pilot:
             await send(app, pilot, "/help")
             await pilot.pause(0.1)
@@ -163,7 +163,7 @@ def test_new_command_resets_context():
     captured = {}
 
     async def scenario():
-        app = XTui(cfg)
+        app = XTui(cfg, ask_model=False)
         app.messages.append({"role": "user", "content": "旧消息"})
         app._turns = 3
         async with app.run_test() as pilot:
@@ -191,7 +191,7 @@ def test_busy_input_is_ignored(monkeypatch):
     captured = {}
 
     async def scenario():
-        app = XTui(make_cfg())
+        app = XTui(make_cfg(), ask_model=False)
         async with app.run_test() as pilot:
             await send(app, pilot, "first")
             await pilot.pause(0.05)
@@ -221,7 +221,7 @@ def test_ctrl_c_cancels_when_busy(monkeypatch):
     captured = {}
 
     async def scenario():
-        app = XTui(make_cfg())
+        app = XTui(make_cfg(), ask_model=False)
         async with app.run_test() as pilot:
             await send(app, pilot, "hi")
             await pilot.pause(0.1)
