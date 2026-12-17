@@ -20,6 +20,8 @@ from textual.widgets import Footer, Header, Input, Static
 
 from .client import ApiError, Cancelled, stream_chat
 from .config import Config
+from .picker import ModelPickerScreen
+from .welcome import render_welcome
 
 FLUSH_INTERVAL = 0.05  # 秒，流式刷新节流
 
@@ -104,6 +106,14 @@ class XTui(App):
         border-left: thick $error;
     }
 
+    Bubble.welcome {
+        color: $text;
+        background: $panel;
+        border-left: thick $accent;
+        padding: 0 2;
+        margin-bottom: 1;
+    }
+
     Input {
         dock: bottom;
         margin: 0 1 1 1;
@@ -119,14 +129,20 @@ class XTui(App):
 
     BINDINGS = [
         Binding("ctrl+c", "interrupt", "退出/中断", priority=True, show=False),
-        Binding("escape", "cancel", "中断", priority=True, show=False),
+        # escape 不能用 priority：priority binding 会抢在 Screen 之前消费按键，
+        # 导致启动引导页（ModalScreen）收不到 Esc。主屏没有其他 widget 绑定 Esc，
+        # 所以普通 binding 依然能中断生成。
+        Binding("escape", "cancel", "中断", show=False),
         Binding("ctrl+l", "clear_screen", "清屏", show=True),
         Binding("ctrl+q", "quit", "退出", show=True),
     ]
 
-    def __init__(self, cfg: Config) -> None:
+    def __init__(self, cfg: Config, ask_model: bool | None = None) -> None:
         super().__init__()
         self.cfg = cfg
+        # None → 看配置：命令行没给 -m 就先弹选模型引导
+        self._ask_model = (not cfg.model_explicit) if ask_model is None else ask_model
+        self.model_count: int | None = None
         self.title = "xtui"
         self.sub_title = f"{cfg.provider} · {cfg.model}"
         self.messages: list[dict] = [{"role": "system", "content": cfg.system}]
@@ -152,16 +168,24 @@ class XTui(App):
 
     def on_mount(self) -> None:
         self._update_status()
-        log = self.query_one(ChatLog)
-        log.add(
-            "notice",
-            f"[bold]xtui[/] 已就绪 · [cyan]{escape(self.cfg.provider)}[/] / "
-            f"[cyan]{escape(self.cfg.model)}[/]\n"
-            f"[dim]{escape(self.cfg.base_url)} · key {escape(self.cfg.masked_key())}[/]\n"
-            f"[dim]Esc 中断生成 · Ctrl+L 清屏 · Ctrl+C 退出 · /help 看命令[/]",
-        )
-        self.query_one(Input).focus()
         self.set_interval(FLUSH_INTERVAL, self._pump)
+        if self._ask_model:
+            self.push_screen(ModelPickerScreen(self.cfg), self._model_chosen)
+        else:
+            self._show_welcome()
+
+    def _model_chosen(self, model: str | None) -> None:
+        if model:
+            self.cfg.model = model
+        self.sub_title = f"{self.cfg.provider} · {self.cfg.model}"
+        self._update_status()
+        self._show_welcome()
+
+    def _show_welcome(self) -> None:
+        log = self.query_one(ChatLog)
+        log.clear_all()
+        log.add("welcome", render_welcome(self.cfg, self.model_count), markup=True)
+        self.query_one(Input).focus()
 
     def _update_status(self) -> None:
         up = self._usage.get("prompt_tokens")
@@ -216,9 +240,8 @@ class XTui(App):
             self.messages = [{"role": "system", "content": self.cfg.system}]
             self._turns = 0
             self._usage = {}
-            log.clear_all()
             self._update_status()
-            log.add("notice", "[dim]上下文已重置[/]")
+            self._show_welcome()
         elif cmd in ("help", "?"):
             log.add("notice", f"[dim]{escape(HELP_TEXT)}[/]")
         else:
